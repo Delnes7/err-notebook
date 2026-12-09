@@ -150,14 +150,22 @@ class App {
   async init() {
     this.applyDesign(this.design);
     this.applyTheme(this.theme);
-    const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-    if (mq && typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', () => {
-        if (this.theme === 'system') {
-          this.applyTheme('system');
-        }
-      });
-    }
+    const systemTheme = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const printMedia = window.matchMedia?.('print');
+    // Print preview can briefly report a different system color scheme.
+    let printPreviewOpen = false;
+    const refreshSystemTheme = () => {
+      if (this.theme === 'system' && !printPreviewOpen && !printMedia?.matches) {
+        this.applyTheme('system');
+      }
+    };
+    window.addEventListener('beforeprint', () => { printPreviewOpen = true; });
+    window.addEventListener('afterprint', () => {
+      printPreviewOpen = false;
+      requestAnimationFrame(refreshSystemTheme);
+    });
+    systemTheme?.addEventListener?.('change', refreshSystemTheme);
+    printMedia?.addEventListener?.('change', refreshSystemTheme);
 
     try {
       await window.db.ready();
@@ -5906,23 +5914,29 @@ class App {
     const printContainer = document.getElementById('print-container');
     if (printContainer) {
       printContainer.innerHTML = window.practicePaperEngine.generatePaperHtml(this.questions, this.subjects, this.exams);
+      // The print copy uses the paper palette even when the screen stays dark.
+      for (const element of printContainer.querySelectorAll('[class*="dark:"]')) {
+        const darkClasses = Array.from(element.classList).filter(className => className.startsWith('dark:'));
+        element.classList.remove(...darkClasses);
+      }
+    }
+    if (!window.notebookNative) {
+      window.print();
+      return;
     }
     const fontClass = `paper-font-${window.practicePaperEngine.options.fontSize || 'medium'}`;
-    const prevClass = document.body.className;
+    const hadFontClass = document.body.classList.contains(fontClass);
     document.body.classList.add(fontClass);
-    if (window.notebookNative) {
-      try {
-        // Give WebKit a frame to commit the current print content and fonts.
-        await document.fonts.ready;
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        if (exportPDF) await window.notebookNative.exportPDF();
-        else await window.notebookNative.print();
-      } catch (error) {
-        this.showToast('导出失败：' + error.message, 'error');
-      } finally { document.body.className = prevClass; }
-    } else {
-      window.print();
-      setTimeout(() => { document.body.className = prevClass; }, 500);
+    try {
+      // Give WebKit a frame to commit the current print content and fonts.
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (exportPDF) await window.notebookNative.exportPDF();
+      else await window.notebookNative.print();
+    } catch (error) {
+      this.showToast('导出失败：' + error.message, 'error');
+    } finally {
+      if (!hadFontClass) document.body.classList.remove(fontClass);
     }
   }
 

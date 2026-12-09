@@ -159,16 +159,18 @@ html {
   text-align: center !important;
   color: #0f172a !important;
 }
-.dark .mark-scheme-table {
-  border-color: #94a3b8 !important;
-}
-.dark .mark-scheme-table th,
-.dark .mark-scheme-table td {
-  border-color: #94a3b8 !important;
-}
-.dark .mark-scheme-table th {
-  background-color: #1e293b !important;
-  color: #f1f5f9 !important;
+@media screen {
+  .dark .mark-scheme-table {
+    border-color: #94a3b8 !important;
+  }
+  .dark .mark-scheme-table th,
+  .dark .mark-scheme-table td {
+    border-color: #94a3b8 !important;
+  }
+  .dark .mark-scheme-table th {
+    background-color: #1e293b !important;
+    color: #f1f5f9 !important;
+  }
 }
 
 /* 错题展示多档字号调节 */
