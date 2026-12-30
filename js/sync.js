@@ -1,16 +1,14 @@
 /**
- * sync.js - Supabase 多设备云端实时同步与账号认证引擎
+ * sync.js - Neon 多设备云端同步与账号认证引擎
  */
 
 class CloudSyncManager {
   constructor() {
-    this.defaultUrl = 'https://aqvnepcfsuloshwyqpow.supabase.co';
-    this.defaultKey = 'sb_publishable_NvftQhrdrlh-f7NOztO3xw_dW7Xw_q5';
+    this.defaultUrl = 'https://ep-sweet-river-bssixyx8.c-7.ap-southeast-1.aws.neon.tech/neondb';
     this.storageKeys = {
-      url: 'supabase_project_url',
-      key: 'supabase_publishable_key',
-      lastSyncedAt: 'supabase_last_synced_at',
-      cloudEpoch: 'supabase_cloud_epoch'
+      url: 'neon_project_url',
+      lastSyncedAt: 'neon_last_synced_at',
+      cloudEpoch: 'neon_cloud_epoch'
     };
 
     this.client = null;
@@ -24,8 +22,7 @@ class CloudSyncManager {
 
   getConfig() {
     return {
-      url: (localStorage.getItem(this.storageKeys.url) || this.defaultUrl).trim().replace(/\/+$/, ''),
-      key: (localStorage.getItem(this.storageKeys.key) || this.defaultKey).trim()
+      url: (localStorage.getItem(this.storageKeys.url) || this.defaultUrl).trim().replace(/\/+$/, '')
     };
   }
 
@@ -52,12 +49,12 @@ class CloudSyncManager {
 
   async init() {
     const cfg = this.getConfig();
-    if (!cfg.url || !cfg.key || typeof window === 'undefined' || !window.supabase || !window.supabase.createClient) {
+    if (!cfg.url || !window.neon?.createClient) {
       return null;
     }
 
     if (!this.client) {
-      this.client = window.supabase.createClient(cfg.url, cfg.key);
+      this.client = window.neon.createClient(cfg.url);
       this.client.auth.onAuthStateChange((_event, session) => {
         this.user = session ? session.user : null;
         if (!this.user) {
@@ -72,7 +69,7 @@ class CloudSyncManager {
       this.user = data && data.session ? data.session.user : null;
       this._notify();
     } catch (err) {
-      console.warn('Supabase session init failed:', err);
+      console.warn('Neon session init failed:', err);
     }
     return this.user;
   }
@@ -84,24 +81,22 @@ class CloudSyncManager {
   _wrapNetworkError(err) {
     const msg = (err && err.message) ? String(err.message) : String(err || '未知错误');
     if (/^(Load failed|Failed to fetch|NetworkError)/i.test(msg)) {
-      return new Error(`无法连接 Supabase 云端服务器 (${msg})，请检查当前设备网络，或确认已开启可访问 supabase.co 的代理/VPN`);
+      return new Error(`无法连接 Neon 云端服务器 (${msg})，请检查当前设备网络`);
     }
     return err instanceof Error ? err : new Error(msg);
   }
 
   async signUp(email, password) {
     await this.init();
-    if (!this.client) throw new Error('Supabase SDK 尚未加载完成，请检查网络或刷新重试');
-    const redirectTo = /^https?:$/.test(window.location.protocol) && window.location.origin && window.location.origin !== 'null'
-      ? `${window.location.origin}${window.location.pathname}`
-      : undefined;
+    if (!this.client) throw new Error('Neon SDK 尚未加载完成，请检查网络或刷新重试');
     try {
       const { data, error } = await this.client.auth.signUp({
-        email: String(email || '').trim(),
-        password: String(password || ''),
-        options: redirectTo ? { emailRedirectTo: redirectTo } : undefined
+        email: email.trim(),
+        password,
+        options: { data: { displayName: 'PersonalWorkspace' } }
       });
-      if (error) throw error;
+      // Neon requires email verification before it creates a session.
+      if (error && error.code !== 'session_not_found') throw error;
       if (data && data.session && data.session.user) {
         this.user = data.session.user;
         this._notify();
@@ -112,9 +107,19 @@ class CloudSyncManager {
     }
   }
 
+  async verifySignUp(email, token) {
+    await this.init();
+    if (!this.client) throw new Error('Neon SDK 尚未加载完成');
+    const { data, error } = await this.client.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'signup' });
+    if (error) throw error;
+    this.user = data?.session?.user || null;
+    this._notify();
+    return this.user;
+  }
+
   async signIn(email, password) {
     await this.init();
-    if (!this.client) throw new Error('Supabase SDK 尚未加载完成，请检查网络或刷新重试');
+    if (!this.client) throw new Error('Neon SDK 尚未加载完成，请检查网络或刷新重试');
     try {
       const { data, error } = await this.client.auth.signInWithPassword({
         email: String(email || '').trim(),
@@ -131,7 +136,8 @@ class CloudSyncManager {
 
   async signOut() {
     if (!this.client) return;
-    await this.client.auth.signOut();
+    const { error } = await this.client.auth.signOut();
+    if (error) throw error;
     this.user = null;
     this.syncStatus = 'idle';
     this.lastError = '';
@@ -180,6 +186,11 @@ class CloudSyncManager {
 
   // Fetch the complete dataset before any local replacement. Refuse inconsistent reads.
   async _fetchAllCloudRows() {
+    const { data: owner, error: sessionError } = await this.client.rpc('notebook_session');
+    if (sessionError) throw sessionError;
+    if (!owner || owner !== this.user?.id) {
+      throw new Error('云端无法确认当前账号，请退出后重新登录。');
+    }
     const rows = [];
     const pageSize = 100;
     let expectedCount = null;
@@ -196,7 +207,12 @@ class CloudSyncManager {
       }
       expectedCount = count;
       rows.push(...data);
-      if (rows.length === expectedCount) return rows;
+      if (rows.length === expectedCount) {
+        if (!rows.length && localStorage.getItem(this.storageKeys.cloudEpoch)) {
+          throw new Error('云端未返回已有记录，请重新登录后再试。');
+        }
+        return rows;
+      }
       if (!data.length || rows.length > expectedCount) throw new Error('云端数据读取不完整，请重试；本地数据未被覆盖');
     }
   }
@@ -293,7 +309,7 @@ class CloudSyncManager {
       }
       if (replaceCloud) {
         const { error } = await this.client.rpc('replace_notebook_items', { items: rows });
-        if (error) throw new Error(`安全覆盖未完成；请先在 Supabase 应用 security.sql：${error.message}`);
+        if (error) throw new Error(`安全覆盖未完成；请检查 Neon 的同步配置：${error.message}`);
       } else {
         await this._upsertBatch(rows);
       }
@@ -370,7 +386,12 @@ class CloudSyncManager {
       // 若云端存在新的覆盖纪元（主设备执行过「用本机数据覆盖云端」或首次在新设备登录），清空本地旧/脏数据并以云端为准，绝不把脏数据反推回云端
       const epochRow = cloudRows.find(r => r.item_type === 'meta' && r.item_id === 'cloud_epoch' && !r.deleted);
       const cloudEpoch = epochRow && epochRow.data ? String(epochRow.data.epoch || '') : '';
-      const localEpoch = localStorage.getItem(this.storageKeys.cloudEpoch) || '';
+      let localEpoch = localStorage.getItem(this.storageKeys.cloudEpoch) || '';
+      // A migrated device may still have unsynced edits from the same notebook.
+      if (!localEpoch && cloudEpoch && localStorage.getItem('supabase_cloud_epoch') === cloudEpoch) {
+        localEpoch = cloudEpoch;
+        localStorage.setItem(this.storageKeys.cloudEpoch, cloudEpoch);
+      }
       if (cloudEpoch && cloudEpoch !== localEpoch) {
         await window.db.replaceCloudRecords(cloudRows || []);
         let resetPulled = 0;
@@ -515,7 +536,7 @@ class CloudSyncManager {
       this.syncStatus = 'synced';
       return { pulled, pushed: toPush.length };
     } catch (err) {
-      console.error('Supabase syncNow failed:', err);
+      console.error('Neon syncNow failed:', err);
       this.syncStatus = 'error';
       this.lastError = err.message || '云同步失败';
       throw err;

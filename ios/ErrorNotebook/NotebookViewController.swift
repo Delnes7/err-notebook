@@ -116,7 +116,7 @@ final class NotebookViewController: UIViewController, WKNavigationDelegate, WKUI
                    "mimeType": "image/jpeg", "width": image.width, "height": image.height], nil)
         case "licenses":
             guard presentedViewController == nil else { reply(nil, "请先关闭当前窗口"); return }
-            let names = ["tailwind.txt", "katex.txt", "chart.txt", "prism.txt", "supabase.txt"]
+            let names = ["tailwind.txt", "katex.txt", "chart.txt", "prism.txt", "neon.txt"]
             let text = names.map { name -> String in
                 let url = Bundle.main.url(forResource: "Web", withExtension: nil)!.appendingPathComponent("vendor/licenses/" + name)
                 return "\n\n=== " + name + " ===\n" + ((try? String(contentsOf: url, encoding: .utf8)) ?? "")

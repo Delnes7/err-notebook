@@ -117,10 +117,22 @@
       case 'pull': await cloudSync.pullOverwriteLocal();return snapshot();
       case 'signIn': await cloudSync.signIn(p.email,p.password);return snapshot();
       case 'signUp': await cloudSync.signUp(p.email,p.password);return snapshot();
+      case 'verifySignUp': await cloudSync.verifySignUp(p.email,p.token);return snapshot();
       case 'signOut': await cloudSync.signOut();return snapshot();
       case 'cloudSettings': {
-        const url=new URL(p.url);if(url.protocol!=='https:'||url.username||url.password||!p.key?.trim())throw Error('请填写有效的 HTTPS 地址与公开密钥');
-        await cloudSync.signOut();localStorage.setItem(cloudSync.storageKeys.url,url.href.replace(/\/$/,''));localStorage.setItem(cloudSync.storageKeys.key,p.key.trim());cloudSync.client=null;await cloudSync.init();return snapshot();
+        const url = new URL(p.url);
+        if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+            !url.hostname.endsWith('.neon.tech') || !/^\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname)) {
+          throw Error('请填写 Neon 项目的 HTTPS 地址，包含数据库名称');
+        }
+        await cloudSync.signOut();
+        localStorage.setItem(cloudSync.storageKeys.url, url.href.replace(/\/$/,''));
+        localStorage.removeItem(cloudSync.storageKeys.cloudEpoch);
+        localStorage.removeItem(cloudSync.storageKeys.lastSyncedAt);
+        cloudSync.lastSyncedAt = '';
+        cloudSync.client = null;
+        await cloudSync.init();
+        return snapshot();
       }
       case 'aiConfig': { const cfg=geminiAI.getConfig(p.provider);delete cfg.apiKey;return cfg; }
       case 'aiSettings': {

@@ -1,7 +1,7 @@
 (async () => {
   try {
     for (let i = 0; i < 100 && (!window.app || !document.querySelector('#main-content button')); i++) await new Promise(r => setTimeout(r, 100));
-    if (!window.notebookNative || !window.katex || !window.Chart || !window.supabase) throw Error('bundled libraries unavailable');
+    if (!window.notebookNative || !window.katex || !window.Chart || !window.neon) throw Error('bundled libraries unavailable');
     const database = await window.db.ready();
     if (!database) throw Error('IndexedDB unavailable on app origin');
     if (window.__notebookPersistenceMode) {

@@ -11,7 +11,7 @@
 
 iOS 的数据存储、同步与部分计算继续通过本地 WebKit 服务复用现有 JavaScript 引擎；Markdown / KaTeX 与试卷排版也保留共享实现。页面不依赖远程网页作为主界面，当前并非全 Swift 数据层。
 
-iOS App 与 Safari 各自拥有独立的本地数据，首次使用需通过 Supabase 同步或 JSON 备份导入。安装 App 不会自动读取 Safari 的错题或密钥。
+iOS App 与 Safari 各自拥有独立的本地数据，首次使用需通过 Neon 同步或 JSON 备份导入。安装 App 不会自动读取 Safari 的错题或密钥。
 
 ## 当前功能
 
@@ -57,7 +57,7 @@ iOS App 与 Safari 各自拥有独立的本地数据，首次使用需通过 Sup
 ## 数据与安全
 
 - 错题、学科和成绩主要保存在本地 IndexedDB；支持 JSON 全量导出及覆盖导入。删除站点数据或卸载 App 可能丢失本地内容，建议定期备份。
-- Supabase 邮箱账号支持多设备同步、单条变更与删除标记、全量上传及双向合并。覆盖云端通过数据库事务执行；从云端覆盖本地的三类记录使用同一个 IndexedDB 事务。
+- Neon 邮箱账号支持多设备同步、单条变更与删除标记、全量上传及双向合并。覆盖云端通过数据库事务执行；从云端覆盖本地的三类记录使用同一个 IndexedDB 事务。
 - 云端读取分页获取完整记录；发现读取不完整时停止本地覆盖。
 - 浏览器中的 AI Key 存在当前浏览器；iOS 中存在设备钥匙串。Key 和自定义接口地址不进行云同步，也不包含在 JSON 备份中，每台设备需单独配置。
 - 新版普通同步会清理云端 AI 配置中的旧明文密钥字段；旧客户端仍可能重新上传，历史日志或备份不会自动清除。
@@ -65,7 +65,7 @@ iOS App 与 Safari 各自拥有独立的本地数据，首次使用需通过 Sup
 - 本地 Python 服务只监听 `127.0.0.1`，仅提供网页及应用资源，不提供 `.git` 或对话导出文件。
 - 本地 Antigravity 对话和包含测试账号 UID 的 SQL 不提交至 Git。
 
-Supabase 项目需启用 RLS，并以 `auth.uid() = user_id` 限制记录访问。新项目可参考 [`supabase/security.sql`](supabase/security.sql)，先建好 `notebook_items` 表，再应用策略和覆盖函数；已有项目应先检查策略，避免额外宽松策略绕过隔离。前端公开的 publishable key 不能代替服务端权限策略，不能将 `service_role` 或 secret key 填入前端。
+Neon 项目需开启 Neon Auth、邮箱验证码验证及 Data API，使用 [neon/schema.sql](neon/schema.sql) 初始化空库，再刷新 Data API 的 schema 缓存。通过 `public.notebook_session()` 读取当前账号的 `auth.uid()`，实施行级访问控制。客户端仅使用项目的公开 HTTPS 地址。旧版 Supabase 用户需用原邮箱注册并完成验证，首次同步时领取迁入记录。数据库连接串和服务端密钥仅用于服务端。
 
 ## 运行网页端
 
@@ -75,7 +75,7 @@ python3 server.py
 
 浏览器会打开本地地址，端口默认 8000，被占用时顺延。推荐通过 HTTP 或 HTTPS 使用；直接打开 `index.html` 时，存储、文件及联网行为可能因浏览器而异。
 
-网页端依赖 CDN 加载 Tailwind、KaTeX、Chart.js、Prism、Supabase SDK 和 HEIC 转换库；本地数据可用不等于网页完整离线可用。iOS 资源包则固定并校验所需的网页依赖，内置公式字体与脚本；iOS 图片压缩和 HEIC 解码由 Apple ImageIO 完成。
+网页端依赖 CDN 加载 Tailwind、KaTeX、Chart.js、Prism和 HEIC 转换库，Neon SDK 随项目提供；本地数据可用不等于网页完整离线可用。iOS 资源包则固定并校验所需的网页依赖，内置公式字体与脚本；iOS 图片压缩和 HEIC 解码由 Apple ImageIO 完成。
 
 ## 编译 iOS App
 
@@ -98,6 +98,6 @@ open ios/ErrorNotebook.xcodeproj
 
 - JavaScript 安全冒烟测试覆盖密钥同步隔离、Markdown 和动态字段渲染、云端拉取。
 - 两套网页主题已在 320、390、768 和 1280px 宽度验证目录选题、搜索、练习选择及主页面适配。此前也验证过录题、组卷和留白调整。
-- Supabase 覆盖函数已在项目中部署；两个临时测试账号在事务内验证过 RLS 隔离、失败回滚和正常覆盖，测试数据已回滚。匿名调用函数被拒绝。该测试不等同于真实设备间的全部同步路径。
+- Neon 同步按登录账号隔离，匿名读取和迁移领取请求均被拒绝。
 - SwiftUI 版本在 iPhone 17 Pro 通过 8 项集成测试，并在 iPad mini 复测编辑取消、成绩导航和旧记录兼容。覆盖录题、外观、JSON / PDF 分享、分小问与选择题、备份恢复、PDF 正文及共享引擎持久化。测试使用隔离存储，真机 Release 目标已通过未签名构建。相机拍摄、真实 AI 请求、AirPrint 打印机及真实账号同步仍需真机或账号验收。
 - 安全检查和自动测试覆盖关键路径，不构成“无漏洞”保证。

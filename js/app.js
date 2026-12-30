@@ -180,7 +180,7 @@ class App {
     this.bindPasteEvent();
     this.render();
 
-    // 初始化 Supabase 云端同步（若已登录则后台自动拉取/合并最新数据）
+    // 初始化 Neon 云端同步（若已登录则后台自动拉取/合并最新数据）
     if (window.cloudSync) {
       window.cloudSync.onChange(() => {
         this.renderHeader();
@@ -7008,8 +7008,8 @@ class App {
     const pwdEl = document.getElementById('cloud-password-input');
     const email = emailEl ? emailEl.value.trim() : '';
     const password = pwdEl ? pwdEl.value : '';
-    if (!email || password.length < 6) {
-      this.showToast('请输入有效邮箱和至少 6 位密码！', 'warning');
+    if (!email || password.length < 8) {
+      this.showToast('请输入有效邮箱和至少 8 位密码！', 'warning');
       return;
     }
     try {
@@ -7021,10 +7021,26 @@ class App {
         this.render();
         this.showToast('✅ 账号已创建并完成首次同步！', 'success');
       } else {
-        this.showToast('📧 注册成功！请先去邮箱点击验证链接，然后再点「登录并同步」', 'info');
+        this.showToast('请填写邮件中的验证码，完成验证后登录', 'info');
       }
     } catch (err) {
       this.showToast(`注册失败：${err.message}`, 'error');
+    }
+  }
+
+  async cloudVerifySignUp() {
+    const email = document.getElementById('cloud-email-input')?.value.trim();
+    const token = document.getElementById('cloud-otp-input')?.value.trim();
+    if (!email || !token) return this.showToast('请填写邮箱和验证码', 'warning');
+    try {
+      const user = await window.cloudSync.verifySignUp(email, token);
+      if (!user) {
+        this.showToast('邮箱已验证，请登录并同步', 'success');
+        return;
+      }
+      await this.cloudSyncNow();
+    } catch (err) {
+      this.showToast('验证失败：' + err.message, 'error');
     }
   }
 
@@ -7108,13 +7124,13 @@ class App {
           </div>
         </div>
 
-        <!-- 多设备云同步 (Supabase) -->
+        <!-- 多设备云同步 (Neon) -->
         <div class="bg-gradient-to-br from-emerald-50/80 via-sky-50/60 to-indigo-50/70 dark:from-emerald-950/30 dark:via-slate-900 dark:to-indigo-950/30 rounded-2xl border border-emerald-200/90 dark:border-emerald-800/60 p-6 shadow-xs space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
               <span class="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center text-base shadow-xs">☁️</span>
               <div>
-                <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">多设备云端同步 (Supabase)</h3>
+                <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">多设备云端同步 (Neon)</h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400">Mac / iPad / iPhone 登录同一账号即可自动同步错题、小考与学科</p>
               </div>
             </div>
@@ -7152,7 +7168,7 @@ class App {
                   <input type="email" id="cloud-email-input" placeholder="your@email.com" class="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
                 <div>
-                  <label class="block font-bold text-slate-600 dark:text-slate-400 mb-1">密码（至少 6 位）</label>
+                  <label class="block font-bold text-slate-600 dark:text-slate-400 mb-1">密码（至少 8 位）</label>
                   <input type="password" id="cloud-password-input" placeholder="••••••" class="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
               </div>
@@ -7164,8 +7180,14 @@ class App {
                   ✨ 注册新账号
                 </button>
               </div>
+              <div class="flex items-end gap-2">
+                <label class="text-xs text-slate-500">邮箱验证码
+                  <input id="cloud-otp-input" inputmode="numeric" autocomplete="one-time-code" class="block mt-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800" />
+                </label>
+                <button type="button" onclick="app.cloudVerifySignUp()" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">验证邮箱</button>
+              </div>
               <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                提示：首次使用请先注册一个账号（若 Supabase 开启了邮件确认，请查收邮箱点确认后再点「登录并同步」）。建议先在<strong>存有你真实错题的设备</strong>上登录一次，系统会自动把本机错题上传到云端；之后在 iPad/iPhone 登录同一账号即可自动拉取同步。
+                从 Supabase 迁移的用户请用原邮箱注册 Neon 账号，再填写邮件验证码。首次同步会找回原账号的云端记录。
               </p>
             </div>
           `}
@@ -7237,7 +7259,7 @@ class App {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-5">
           <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">📦 数据安全与迁移</h3>
           <p class="text-xs text-slate-500 leading-relaxed">
-            学科、单元、成绩、错题和插图默认保存在当前设备。开启云同步后会上传至 Supabase；使用 AI 识题时，选中的图片会发送到你配置的服务。建议定期导出 JSON 备份。
+            学科、单元、成绩、错题和插图默认保存在当前设备。开启云同步后会上传至 Neon；使用 AI 识题时，选中的图片会发送到你配置的服务。建议定期导出 JSON 备份。
           </p>
 
           <div class="flex flex-wrap items-center gap-3 pt-2">

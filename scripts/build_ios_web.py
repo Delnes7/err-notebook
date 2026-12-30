@@ -22,8 +22,6 @@ ASSETS = {
     'licenses/katex.txt': 'https://cdn.jsdelivr.net/npm/katex@0.16.9/LICENSE',
     'licenses/chart.txt': 'https://cdn.jsdelivr.net/npm/chart.js@4.4.2/LICENSE.md',
     'licenses/prism.txt': 'https://cdn.jsdelivr.net/npm/prismjs@1.29.0/LICENSE',
-    'licenses/supabase.txt': 'https://raw.githubusercontent.com/supabase/supabase-js/v2.86.0/LICENSE',
-    'supabase.js': 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js',
 }
 
 def main():
@@ -62,6 +60,7 @@ def main():
         target = OUT / 'vendor' / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(CACHE / name, target)
+    shutil.copy2(ROOT / 'js/vendor/neon.txt', OUT / 'vendor/licenses/neon.txt')
     html = (ROOT / 'index.html').read_text()
     replacements = {
         'https://cdn.tailwindcss.com': 'vendor/tailwind.js',
@@ -70,7 +69,6 @@ def main():
         'https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js': 'vendor/chart.umd.min.js',
         'https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css': 'vendor/prism.min.css',
         'https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js': 'vendor/prism.min.js',
-        'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2': 'vendor/supabase.js',
     }
     for url, local in replacements.items(): html = html.replace(url, local)
     html = re.sub(r'\s*<script[^>]+(?:prism-autoloader|heic-to)[^>]*></script>', '', html)

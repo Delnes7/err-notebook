@@ -39,14 +39,6 @@
     "url": "https://cdn.jsdelivr.net/npm/prismjs@1.29.0/LICENSE",
     "sha256": "2b947f0901a7ffcf08a89957da9783c0e9c6e72cb6ce8e959f501ab5409e4d2b"
   },
-  "licenses/supabase.txt": {
-    "url": "https://raw.githubusercontent.com/supabase/supabase-js/v2.86.0/LICENSE",
-    "sha256": "334dd6820e2eaeab2064e7c59001b810566728a28a41a7c1dbf69bbee17d0936"
-  },
-  "supabase.js": {
-    "url": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.js",
-    "sha256": "6c6a807c5c8087d2ea1b3bfac3632b0bedff0a0700ee521a560a1893d364554e"
-  },
   "fonts/KaTeX_AMS-Regular.woff2": {
     "url": "https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/fonts/KaTeX_AMS-Regular.woff2",
     "sha256": "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308"

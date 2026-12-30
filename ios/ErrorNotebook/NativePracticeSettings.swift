@@ -154,7 +154,7 @@ struct NativeSettingsView: View {
   @State private var model = ""
   @State private var baseURL = ""
   @State private var cloudURL = ""
-  @State private var cloudKey = ""
+  @State private var verificationCode = ""
   @State private var importing = false
   @State private var pendingBackup: String?
   @State private var confirmation = ""
@@ -220,17 +220,30 @@ struct NativeSettingsView: View {
             Task {
               if await store.perform("signUp", ["email": email, "password": password]) {
                 password = ""
-                store.notice = "账号已提交注册。如需验证，请在邮箱中完成确认，再回到 App 登录。"
+                store.notice = "请填写邮件中的验证码，完成验证后登录。"
+              }
+            }
+          }
+          Text("迁移用户请用原邮箱注册，验证后同步旧记录。").font(.caption)
+          NotebookTextField("邮箱验证码", text: $verificationCode).keyboardType(.numberPad)
+            .textContentType(.oneTimeCode)
+          Button("验证邮箱") {
+            Task {
+              if await store.perform("verifySignUp", ["email": email, "token": verificationCode]) {
+                verificationCode = ""
+                if (store.snapshot["sync"] as? Fields)?.flag("loggedIn") == true {
+                  await store.perform("sync")
+                } else {
+                  store.notice = "邮箱已验证，请登录并同步。"
+                }
               }
             }
           }
         }
-        DisclosureGroup("Supabase 项目设置") {
+        DisclosureGroup("Neon 项目设置") {
           NotebookTextField("项目 HTTPS 地址", text: $cloudURL).keyboardType(.URL).textInputAutocapitalization(
             .never
           ).autocorrectionDisabled()
-          NotebookTextField("Publishable / anon key", text: $cloudKey).textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
           Button("保存并切换项目") { confirmation = "cloudSettings" }
         }
       }.disabled(store.busy)
@@ -293,7 +306,7 @@ struct NativeSettingsView: View {
       Section(notebookTitle: "关于") {
         LabeledContent("开发", value: "Gemini × ChatGPT")
         Button("开源许可") { licenses = true }
-        Text("默认在本机离线保存。登录同步会将错题、成绩和学科传至 Supabase。请勿将未备份的重要数据用于破坏性测试。").font(.caption)
+        Text("默认在本机离线保存。登录同步会将错题、成绩和学科传至 Neon。请勿将未备份的重要数据用于破坏性测试。").font(.caption)
           .foregroundStyle(.secondary)
       }
       if store.busy { Section { ProgressView("正在处理") } }
@@ -305,7 +318,6 @@ struct NativeSettingsView: View {
         baseURL = cfg.text("baseUrl")
         let cloud = store.snapshot["cloudConfig"] as? Fields ?? [:]
         cloudURL = cloud.text("url")
-        cloudKey = cloud.text("key")
       }
       .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
         do {
@@ -348,7 +360,7 @@ struct NativeSettingsView: View {
                 "aiSettings",
                 ["provider": provider, "apiKey": "", "model": model, "baseUrl": baseURL])
             case "cloudSettings":
-              await store.perform("cloudSettings", ["url": cloudURL, "key": cloudKey])
+              await store.perform("cloudSettings", ["url": cloudURL])
             default: await store.perform(action)
             }
           }
@@ -406,7 +418,7 @@ struct NativeLicensesView: View {
     }
   }
   private var text: String {
-    ["tailwind", "katex", "chart", "prism", "supabase"].map { name in
+    ["tailwind", "katex", "chart", "prism", "neon"].map { name in
       let url = Bundle.main.url(forResource: "Web", withExtension: nil)!.appendingPathComponent(
         "vendor/licenses/\(name).txt")
       return "\n\n\(name)\n" + ((try? String(contentsOf: url, encoding: .utf8)) ?? "")

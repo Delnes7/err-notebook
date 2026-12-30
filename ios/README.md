@@ -2,7 +2,7 @@
 
 主界面采用 SwiftUI：`TabView` 划分错题本、成绩、组卷、学科和设置，内部使用 `NavigationStack`、原生列表、表单、工具栏及系统弹窗。iOS 26 及以上由系统组件提供液态玻璃外观，旧系统使用对应的原生外观。
 
-数据与业务层仍复用本地 JavaScript 引擎，通过后台 WebKit 服务访问 IndexedDB、Supabase、题目编译、AI 和试卷排版。Markdown / KaTeX 使用独立的富文本展示组件。稳定的 `notebook://localhost` 来源保留旧版 App 的本地数据；主界面不加载远程站点。当前版本是 SwiftUI 界面与共享业务引擎的组合。
+数据与业务层仍复用本地 JavaScript 引擎，通过后台 WebKit 服务访问 IndexedDB、Neon、题目编译、AI 和试卷排版。Markdown / KaTeX 使用独立的富文本展示组件。稳定的 `notebook://localhost` 来源保留旧版 App 的本地数据；主界面不加载远程站点。当前版本是 SwiftUI 界面与共享业务引擎的组合。
 
 ## 源码组织
 
@@ -27,7 +27,7 @@
 
 生成的资源目录不提交至 Git。更新共享 `index.html`、`js/` 或 `css/` 后，先重新构建资源再运行 Xcode。禁止把个人备份、对话、密钥放进 App 资源目录。
 
-面向 iOS / iPadOS 16.4 及以上；普通本地操作和公式图表可离线使用，AI 与 Supabase 仍需要网络。Apple 平台默认要求网络接口使用 HTTPS。
+面向 iOS / iPadOS 16.4 及以上；普通本地操作和公式图表可离线使用，AI 与 Neon 仍需要网络。Apple 平台默认要求网络接口使用 HTTPS。
 
 ## 功能对应
 
@@ -38,7 +38,7 @@
 | 图片与相机 | PhotosPicker、文件选择器、原生相机、裁剪与粘贴 |
 | HEIC、方向与大图缩放 | ImageIO 缩略图解码和 JPEG 输出，避免解码原始大图后再缩小 |
 | Markdown、公式、代码高亮 | 独立 WKWebView 展示已渲染内容，依赖与字体随 App 打包 |
-| 云同步 | 同一个 Supabase 项目和事务函数，数据仍按账号隔离 |
+| 云同步 | 同一个 Neon 项目和事务函数，数据仍按账号隔离 |
 | JSON 备份导入 | 系统文件选择器，确认后在一个本地事务中恢复记录与权重 |
 | JSON 备份导出 | 原生分享面板，可保存到“文件”；单次 JSON 上限 128 MiB |
 | A4 打印 | 分享生成的 PDF 后使用系统打印，保留共享打印 CSS |
@@ -48,7 +48,7 @@
 | 外观、深浅色和字号 | “安静书房 / 极简工作台”，设备偏好与系统动态字体 |
 | iPad 与横屏 | 系统自适应标签导航、安全区域和原生布局 |
 
-App 与 Safari 不共享本地数据库。可在网页导出 JSON 后从 App 导入，或登录同一个 Supabase 账号同步。AI 密钥需在 App 内单独设置。邮箱注册的确认邮件使用 Supabase 项目配置的 Site URL，确认后回到 App 登录。
+App 与 Safari 不共享本地数据库。可在网页导出 JSON 后从 App 导入，或登录同一个 Neon 账号同步。AI 密钥需在 App 内单独设置。用原邮箱注册 Neon 账号后，在 App 内输入邮件验证码，验证后登录并同步。
 
 ## 原生安全边界
 
